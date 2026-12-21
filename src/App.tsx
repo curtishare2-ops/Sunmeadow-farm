@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BarnModal } from './components/BarnModal';
@@ -21,13 +22,17 @@ import { auth } from './firebase/config';
 import {
   addFriendEntry,
   applyFriendHelpToCloud,
+  createAccountWithEmail,
   fetchFriendFarm,
+  formatAuthError,
+  isAuthCancelError,
   loadFriends,
   loadOrCreateUserFarm,
   lookupFriendByCode,
   purchaseFriendListingInCloud,
   removeFriendEntry,
   saveUserFarm,
+  signInWithEmail,
   signInWithGoogle,
   signOutUser,
   upsertFriendCodeCard,
@@ -1370,10 +1375,37 @@ function FarmApp() {
     try {
       await signInWithGoogle();
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Google Sign-In failed.';
-      if (!message.includes('popup-closed-by-user')) {
+      if (!isAuthCancelError(err)) {
+        const message = formatAuthError(err);
         setAuthError(message);
+        if (stateRef.current.sessionMode !== 'welcome') {
+          showToast(message, 'warning');
+        }
       }
+      setAuthLoading(false);
+    }
+  };
+
+  const handleEmailSignIn = async (email: string, password: string) => {
+    setAuthLoading(true);
+    setAuthError(null);
+    farmAudio.playClick();
+    try {
+      await signInWithEmail(email, password);
+    } catch (err) {
+      setAuthError(formatAuthError(err));
+      setAuthLoading(false);
+    }
+  };
+
+  const handleEmailSignUp = async (email: string, password: string, displayName?: string) => {
+    setAuthLoading(true);
+    setAuthError(null);
+    farmAudio.playClick();
+    try {
+      await createAccountWithEmail(email, password, displayName);
+    } catch (err) {
+      setAuthError(formatAuthError(err));
       setAuthLoading(false);
     }
   };
@@ -1392,6 +1424,12 @@ function FarmApp() {
 
   const handleAuthAction = async () => {
     if (sessionMode === 'guest') {
+      if (Capacitor.isNativePlatform()) {
+        farmAudio.playClick();
+        setAuthError(null);
+        setSessionMode('welcome');
+        return;
+      }
       await handleGoogleSignIn();
       return;
     }
@@ -2947,7 +2985,10 @@ function FarmApp() {
           loading={authLoading}
           error={authError}
           onGoogleSignIn={handleGoogleSignIn}
+          onEmailSignIn={handleEmailSignIn}
+          onEmailSignUp={handleEmailSignUp}
           onPlayGuest={handlePlayGuest}
+          onClearError={() => setAuthError(null)}
         />
       ) : (
         <>

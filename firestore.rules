@@ -12,10 +12,6 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
-    }
-
     function isOwner(uid) {
       return isSignedIn() && request.auth.uid == uid;
     }
@@ -288,12 +284,12 @@ service cloud.firestore {
       allow list: if false;
 
       allow create: if isValidId(uid)
-        && isVerifiedUser()
+        && isSignedIn()
         && isOwner(uid)
         && isValidUserFarm(incoming(), uid);
 
       allow update: if isValidId(uid)
-        && isVerifiedUser()
+        && isSignedIn()
         && isValidUserFarm(incoming(), uid)
         && incoming().uid == existing().uid
         && incoming().friendCode == existing().friendCode
@@ -348,14 +344,14 @@ service cloud.firestore {
 
         allow create: if isValidId(uid)
           && isValidId(friendUid)
-          && isVerifiedUser()
+          && isSignedIn()
           && isOwner(uid)
           && isValidFriendLink(incoming(), friendUid)
           && exists(/databases/$(database)/documents/users/$(uid));
 
         allow update: if isValidId(uid)
           && isValidId(friendUid)
-          && isVerifiedUser()
+          && isSignedIn()
           && isOwner(uid)
           && isValidFriendLink(incoming(), friendUid)
           && incoming().friendUid == existing().friendUid
@@ -366,7 +362,7 @@ service cloud.firestore {
             'level'
           ]);
 
-        allow delete: if isValidId(uid) && isValidId(friendUid) && isVerifiedUser() && isOwner(uid);
+        allow delete: if isValidId(uid) && isValidId(friendUid) && isSignedIn() && isOwner(uid);
       }
     }
 
@@ -376,11 +372,11 @@ service cloud.firestore {
       allow list: if false;
 
       allow create: if isValidFriendCode(code)
-        && isVerifiedUser()
+        && isSignedIn()
         && isValidFriendCodeCard(incoming(), code);
 
       allow update: if isValidFriendCode(code)
-        && isVerifiedUser()
+        && isSignedIn()
         && isValidFriendCodeCard(incoming(), code)
         && existing().ownerId == request.auth.uid
         && incoming().ownerId == existing().ownerId

@@ -1,4 +1,15 @@
-import { signInWithPopup, signOut, type User } from 'firebase/auth';
+import { Capacitor } from '@capacitor/core';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
+import {
+  createUserWithEmailAndPassword,
+  GoogleAuthProvider,
+  signInWithCredential,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  updateProfile,
+  type User,
+} from 'firebase/auth';
 import {
   collection,
   deleteDoc,
@@ -207,12 +218,102 @@ function buildFriendCodeCard(profile: PlayerProfile): FriendCodeCard {
   };
 }
 
+export function isAuthCancelError(error: unknown): boolean {
+  const code = (error as { code?: string })?.code ?? '';
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  return (
+    code === 'auth/popup-closed-by-user' ||
+    code === 'auth/cancelled-popup-request' ||
+    message.includes('popup-closed-by-user') ||
+    message.includes('cancelled-popup-request')
+  );
+}
+
+export function formatAuthError(error: unknown): string {
+  const code = (error as { code?: string })?.code ?? '';
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  switch (code) {
+    case 'auth/invalid-email':
+      return 'Please enter a valid email address.';
+    case 'auth/user-not-found':
+    case 'auth/wrong-password':
+    case 'auth/invalid-credential':
+      return 'Incorrect email or password.';
+    case 'auth/email-already-in-use':
+      return 'An account with this email already exists. Switch to Sign In.';
+    case 'auth/weak-password':
+      return 'Password must be at least 6 characters.';
+    case 'auth/too-many-requests':
+      return 'Too many attempts. Please wait a moment and try again.';
+    case 'auth/network-request-failed':
+      return 'Network error. Check your connection or play as Guest.';
+    case 'auth/operation-not-allowed':
+      return 'Email & Password sign-in is not enabled yet in Firebase Console. Enable it under Authentication → Sign-in method, or play as Guest.';
+    default:
+      if (message.includes('Native Google Sign-In')) return message;
+      if (message.includes('Email & Password')) return message;
+      return message || 'Sign-in failed. Please try again or play as Guest.';
+  }
+}
+
 export async function signInWithGoogle(): Promise<User> {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const result = await FirebaseAuthentication.signInWithGoogle();
+      const idToken = result.credential?.idToken;
+      if (!idToken) {
+        throw new Error(
+          "Native Google Sign-In isn't configured in this APK yet. Please use Email & Password or Play as Guest.",
+        );
+      }
+      const credential = GoogleAuthProvider.credential(idToken);
+      const userCred = await signInWithCredential(auth, credential);
+      return userCred.user;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err ?? '');
+      const lower = msg.toLowerCase();
+      if (lower.includes('cancel') || lower.includes('dismiss') || lower.includes('12501')) {
+        throw new Error('auth/popup-closed-by-user');
+      }
+      throw new Error(
+        "Native Google Sign-In isn't configured in this APK yet. Please use Email & Password or Play as Guest.",
+      );
+    }
+  }
   const result = await signInWithPopup(auth, googleProvider);
   return result.user;
 }
 
+export async function signInWithEmail(email: string, password: string): Promise<User> {
+  const result = await signInWithEmailAndPassword(auth, email.trim(), password);
+  return result.user;
+}
+
+export async function createAccountWithEmail(
+  email: string,
+  password: string,
+  displayName?: string,
+): Promise<User> {
+  const result = await createUserWithEmailAndPassword(auth, email.trim(), password);
+  const cleanName = displayName?.trim().slice(0, 64);
+  if (cleanName) {
+    try {
+      await updateProfile(result.user, { displayName: cleanName });
+    } catch {
+      // non-fatal; loadOrCreateUserFarm falls back to email prefix
+    }
+  }
+  return result.user;
+}
+
 export async function signOutUser(): Promise<void> {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      await FirebaseAuthentication.signOut();
+    } catch {
+      // ignore if native Google wasn't used
+    }
+  }
   await signOut(auth);
 }
 
