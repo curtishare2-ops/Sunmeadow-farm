@@ -1,0 +1,399 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidFriendCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    // --- Validation Blueprints ---
+    function isValidInventory(inv) {
+      return inv is map
+        && inv.keys().hasAll(['seeds', 'crops'])
+        && inv.keys().hasOnly(['seeds', 'crops', 'products', 'crafted'])
+        && inv.seeds is map
+        && inv.seeds.keys().hasOnly([
+          'wheat', 'potato', 'onion', 'corn', 'garlic', 'mint',
+          'radish', 'tomato', 'spinach', 'carrot', 'cabbage', 'sweet_peas',
+          'soybean', 'chili', 'strawberry', 'pumpkin', 'watermelon', 'broccoli',
+          'sugarcane', 'grape', 'sunflower', 'zucchini', 'cotton', 'pineapple',
+          'blueberry', 'lavender', 'bell_pepper', 'coffee', 'oats', 'eggplant',
+          'hops', 'vanilla_orchid'
+        ])
+        && inv.crops is map
+        && inv.crops.keys().hasOnly([
+          'wheat', 'potato', 'onion', 'corn', 'garlic', 'mint',
+          'radish', 'tomato', 'spinach', 'carrot', 'cabbage', 'sweet_peas',
+          'soybean', 'chili', 'strawberry', 'pumpkin', 'watermelon', 'broccoli',
+          'sugarcane', 'grape', 'sunflower', 'zucchini', 'cotton', 'pineapple',
+          'blueberry', 'lavender', 'bell_pepper', 'coffee', 'oats', 'eggplant',
+          'hops', 'vanilla_orchid'
+        ])
+        && (!('products' in inv) || (
+          inv.products is map
+          && inv.products.keys().hasOnly([
+            'eggs', 'duck_eggs', 'honey', 'angora_fur', 'truffles', 'turkey_feathers',
+            'goose_eggs', 'wool', 'goat_milk', 'milk', 'saddle_oil', 'ostrich_egg',
+            'fine_fleece', 'llama_wool', 'rich_compost', 'buffalo_milk',
+            'peacock_feathers', 'winter_milk', 'yak_wool', 'emu_oil',
+            'forest_berries', 'wild_herbs', 'fresh_caviar'
+          ])
+        ))
+        && (!('crafted' in inv) || (
+          inv.crafted is map
+          && inv.crafted.keys().hasOnly([
+            'flour', 'sugar', 'soy_feed',
+            'bread', 'garlic_herb_bread', 'oatmeal_cookies',
+            'brioche_cake', 'honey_pumpkin_pie', 'grand_sponge_cake',
+            'cheese', 'goat_cheese', 'winter_eggnog', 'iced_latte',
+            'strawberry_jam', 'blueberry_jam', 'lavender_syrup', 'emu_balm',
+            'yarn', 'fabric', 'angora_scarf', 'cozy_sweater',
+            'feather_pillow', 'llama_coat', 'peacock_fan', 'yak_blanket',
+            'golden_hashbrowns', 'sunflower_oil', 'spicy_kimchi', 'mega_omelette',
+            'truffle_risotto', 'garden_stir_fry', 'eggplant_parmesan', 'caviar_toast',
+            'strawberry_gelato', 'mint_cream', 'tropical_sorbet', 'vanilla_gelato',
+            'grape_juice', 'melon_cooler', 'fiery_salsa', 'berry_elixir', 'craft_ale'
+          ])
+        ));
+    }
+
+    function isValidUserFarm(data, uid) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'friendCode',
+          'coins',
+          'gems',
+          'xp',
+          'level',
+          'inventory',
+          'plots',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'photoURL',
+          'friendCode',
+          'coins',
+          'gems',
+          'xp',
+          'level',
+          'inventory',
+          'plots',
+          'unlockedQuadrants',
+          'animals',
+          'pens',
+          'house',
+          'buildings',
+          'friends',
+          'marketListings',
+          'dailyHelps',
+          'pendingEarnings',
+          'recentHelpers',
+          'orders',
+          'dailyQuests',
+          'decorations',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 64
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512))
+        && isValidFriendCode(data.friendCode)
+        && data.coins is number && data.coins >= 0 && data.coins <= 100000000
+        && data.gems is number && data.gems >= 0 && data.gems <= 10000000
+        && data.xp is number && data.xp >= 0 && data.xp <= 100000000
+        && data.level is number && data.level >= 1 && data.level <= 500
+        && isValidInventory(data.inventory)
+        && data.plots is list
+        && data.plots.size() <= 1024
+        && (data.plots.size() == 0 || data.plots[0] is map)
+        && (!('unlockedQuadrants' in data) || (
+          data.unlockedQuadrants is list
+          && data.unlockedQuadrants.size() <= 64
+          && (data.unlockedQuadrants.size() == 0 || data.unlockedQuadrants[0] is string)
+        ))
+        && (!('animals' in data) || (
+          data.animals is list
+          && data.animals.size() <= 300
+          && (data.animals.size() == 0 || data.animals[0] is map)
+        ))
+        && (!('pens' in data) || (
+          data.pens is map
+          && data.pens.size() <= 30
+        ))
+        && (!('house' in data) || (
+          data.house is map
+          && data.house.keys().hasAll([
+            'tier', 'sidingColor', 'roofColor', 'trimColor',
+            'unlockedSidings', 'unlockedRoofs', 'unlockedTrims', 'addons'
+          ])
+          && data.house.keys().hasOnly([
+            'tier', 'sidingColor', 'roofColor', 'trimColor',
+            'unlockedSidings', 'unlockedRoofs', 'unlockedTrims', 'addons'
+          ])
+          && data.house.tier is number && data.house.tier >= 1 && data.house.tier <= 5
+          && data.house.sidingColor is string && data.house.sidingColor.size() <= 24
+          && data.house.roofColor is string && data.house.roofColor.size() <= 24
+          && data.house.trimColor is string && data.house.trimColor.size() <= 24
+          && data.house.unlockedSidings is list && data.house.unlockedSidings.size() <= 12
+          && data.house.unlockedRoofs is list && data.house.unlockedRoofs.size() <= 12
+          && data.house.unlockedTrims is list && data.house.unlockedTrims.size() <= 12
+          && data.house.addons is list && data.house.addons.size() <= 12
+        ))
+        && (!('buildings' in data) || (
+          data.buildings is list
+          && data.buildings.size() <= 40
+          && (data.buildings.size() == 0 || data.buildings[0] is map)
+        ))
+        && (!('friends' in data) || (
+          data.friends is list
+          && data.friends.size() <= 100
+          && (data.friends.size() == 0 || data.friends[0] is map)
+        ))
+        && (!('marketListings' in data) || (
+          data.marketListings is list
+          && data.marketListings.size() <= 4
+          && (data.marketListings.size() == 0 || data.marketListings[0] is map)
+        ))
+        && (!('dailyHelps' in data) || (
+          data.dailyHelps is map
+          && data.dailyHelps.keys().hasAll(['dateKey', 'counts'])
+          && data.dailyHelps.keys().hasOnly(['dateKey', 'counts'])
+        ))
+        && (!('pendingEarnings' in data) || (
+          data.pendingEarnings is number && data.pendingEarnings >= 0 && data.pendingEarnings <= 100000000
+        ))
+        && (!('recentHelpers' in data) || (
+          data.recentHelpers is list
+          && data.recentHelpers.size() <= 15
+          && (data.recentHelpers.size() == 0 || data.recentHelpers[0] is map)
+        ))
+        && (!('orders' in data) || (
+          data.orders is list
+          && data.orders.size() <= 10
+          && (data.orders.size() == 0 || data.orders[0] is map)
+        ))
+        && (!('dailyQuests' in data) || (
+          data.dailyQuests is map
+          && data.dailyQuests.keys().hasAll(['dateKey', 'quests'])
+          && data.dailyQuests.keys().hasOnly(['dateKey', 'quests'])
+        ))
+        && (!('decorations' in data) || (
+          data.decorations is list
+          && data.decorations.size() <= 300
+          && (data.decorations.size() == 0 || data.decorations[0] is map)
+        ))
+        && data.createdAt is number && data.createdAt > 0
+        && data.updatedAt is number && data.updatedAt > 0;
+    }
+
+    function isValidFriendCodeCard(data, code) {
+      return data.keys().hasAll([
+          'ownerId',
+          'friendCode',
+          'displayName',
+          'level',
+          'unlockedPlots',
+          'readyCrops',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'friendCode',
+          'displayName',
+          'level',
+          'unlockedPlots',
+          'readyCrops',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidFriendCode(data.friendCode)
+        && data.friendCode == code
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 64
+        && data.level is number && data.level >= 1 && data.level <= 500
+        && data.unlockedPlots is number && data.unlockedPlots >= 0 && data.unlockedPlots <= 1024
+        && data.readyCrops is number && data.readyCrops >= 0 && data.readyCrops <= 1024
+        && data.updatedAt is number && data.updatedAt > 0;
+    }
+
+    function isValidFriendLink(data, friendUid) {
+      return data.keys().hasAll([
+          'friendUid',
+          'friendCode',
+          'displayName',
+          'level',
+          'addedAt'
+        ])
+        && data.keys().hasOnly([
+          'friendUid',
+          'friendCode',
+          'displayName',
+          'level',
+          'addedAt'
+        ])
+        && isValidId(data.friendUid)
+        && data.friendUid == friendUid
+        && isValidFriendCode(data.friendCode)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 64
+        && data.level is number && data.level >= 1 && data.level <= 500
+        && data.addedAt is number && data.addedAt > 0;
+    }
+
+    // --- Collection Rules ---
+
+    // Farm documents: get allowed for signed-in neighbors (no list scraping); strict owner vs visitor update scoping
+    match /users/{uid} {
+      allow get: if isValidId(uid) && isSignedIn();
+      allow list: if false;
+
+      allow create: if isValidId(uid)
+        && isVerifiedUser()
+        && isOwner(uid)
+        && isValidUserFarm(incoming(), uid);
+
+      allow update: if isValidId(uid)
+        && isVerifiedUser()
+        && isValidUserFarm(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().friendCode == existing().friendCode
+        && incoming().createdAt == existing().createdAt
+        && (
+          (isOwner(uid) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'photoURL',
+            'coins',
+            'gems',
+            'xp',
+            'level',
+            'inventory',
+            'plots',
+            'unlockedQuadrants',
+            'animals',
+            'pens',
+            'house',
+            'buildings',
+            'friends',
+            'marketListings',
+            'dailyHelps',
+            'pendingEarnings',
+            'recentHelpers',
+            'orders',
+            'dailyQuests',
+            'decorations',
+            'updatedAt'
+          ]))
+          || (!isOwner(uid)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'plots',
+              'animals',
+              'recentHelpers',
+              'marketListings',
+              'pendingEarnings',
+              'updatedAt'
+            ])
+            && (!incoming().diff(existing()).affectedKeys().hasAny(['pendingEarnings'])
+              || (incoming().pendingEarnings >= (('pendingEarnings' in existing()) ? existing().pendingEarnings : 0)))
+            && (!incoming().diff(existing()).affectedKeys().hasAny(['marketListings'])
+              || (incoming().marketListings.size() <= (('marketListings' in existing()) ? existing().marketListings.size() : 0)))
+          )
+        );
+
+      allow delete: if false;
+
+      // Saved friends subcollection (owner-only, parent user doc must exist)
+      match /friends/{friendUid} {
+        allow get: if isValidId(uid) && isValidId(friendUid) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid);
+
+        allow create: if isValidId(uid)
+          && isValidId(friendUid)
+          && isVerifiedUser()
+          && isOwner(uid)
+          && isValidFriendLink(incoming(), friendUid)
+          && exists(/databases/$(database)/documents/users/$(uid));
+
+        allow update: if isValidId(uid)
+          && isValidId(friendUid)
+          && isVerifiedUser()
+          && isOwner(uid)
+          && isValidFriendLink(incoming(), friendUid)
+          && incoming().friendUid == existing().friendUid
+          && incoming().friendCode == existing().friendCode
+          && incoming().addedAt == existing().addedAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'level'
+          ]);
+
+        allow delete: if isValidId(uid) && isValidId(friendUid) && isVerifiedUser() && isOwner(uid);
+      }
+    }
+
+    // Public non-PII friend code directory (get by exact 6-char code only; no list scraping)
+    match /friendCodes/{code} {
+      allow get: if isValidFriendCode(code) && isSignedIn();
+      allow list: if false;
+
+      allow create: if isValidFriendCode(code)
+        && isVerifiedUser()
+        && isValidFriendCodeCard(incoming(), code);
+
+      allow update: if isValidFriendCode(code)
+        && isVerifiedUser()
+        && isValidFriendCodeCard(incoming(), code)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().friendCode == existing().friendCode
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'level',
+          'unlockedPlots',
+          'readyCrops',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}

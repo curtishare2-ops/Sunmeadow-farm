@@ -1,0 +1,241 @@
+{
+  "entities": {
+    "UserFarm": {
+      "title": "UserFarm",
+      "description": "Private player profile and complete farm state stored per authenticated UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the farm owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player display name.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional avatar URL from Google Sign-In.",
+          "maxLength": 512
+        },
+        "friendCode": {
+          "type": "string",
+          "description": "Unique 6-character alphanumeric friend code.",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "coins": {
+          "type": "number",
+          "description": "Player coin balance (starts at 500)."
+        },
+        "gems": {
+          "type": "number",
+          "description": "Player gem balance (starts at 20)."
+        },
+        "xp": {
+          "type": "number",
+          "description": "Cumulative player experience points."
+        },
+        "level": {
+          "type": "number",
+          "description": "Current player level (starts at 1)."
+        },
+        "inventory": {
+          "type": "object",
+          "description": "Map of 32 seed/crop counts, 23 animal product counts, and 42 crafted item counts."
+        },
+        "plots": {
+          "type": "array",
+          "description": "32x32 grid of farm plots (max 1024 items; optional fertilized and friendWatered flags)."
+        },
+        "unlockedQuadrants": {
+          "type": "array",
+          "description": "IDs of unlocked 4x4 farm expansion quadrants (max 64 items)."
+        },
+        "animals": {
+          "type": "array",
+          "description": "Owned livestock animals, beehives, and aquatic koi inside dedicated species pens (max 300 items)."
+        },
+        "pens": {
+          "type": "object",
+          "description": "Map of dedicated species pen levels ({ [species]: { species, level } }, Lv.1-5 capacity 5/8/12/16/22)."
+        },
+        "house": {
+          "type": "object",
+          "description": "Customizable 5-tier farmhouse configuration (tier, sidingColor, roofColor, trimColor, unlocked paints, addons)."
+        },
+        "buildings": {
+          "type": "array",
+          "description": "Placed crafting buildings with production queues and finished goods (max 40 items)."
+        },
+        "friends": {
+          "type": "array",
+          "description": "Saved friends array ({ uid, displayName, friendCode, level }, max 100 items)."
+        },
+        "marketListings": {
+          "type": "array",
+          "description": "Active Roadside Market Stall listings ({ id, itemId, qty, price, listedAt }, max 4 items)."
+        },
+        "dailyHelps": {
+          "type": "object",
+          "description": "Per-day friend help counts ({ dateKey, counts })."
+        },
+        "pendingEarnings": {
+          "type": "number",
+          "description": "Coins earned from neighbors buying market stall listings, waiting to be claimed."
+        },
+        "recentHelpers": {
+          "type": "array",
+          "description": "Recent neighbor help and purchase notifications (max 15 items)."
+        },
+        "orders": {
+          "type": "array",
+          "description": "Active NPC Town Orders requesting crops, animal products, or crafted goods (max 3)."
+        },
+        "dailyQuests": {
+          "type": "object",
+          "description": "Daily rotating quest progress object ({ dateKey, quests })."
+        },
+        "decorations": {
+          "type": "array",
+          "description": "Placed decorative farm items ({ id, type, x, z, rotation }, max 300)."
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Account creation timestamp in milliseconds."
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Last farm save timestamp in milliseconds."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "friendCode",
+        "coins",
+        "gems",
+        "xp",
+        "level",
+        "inventory",
+        "plots",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FriendCodeCard": {
+      "title": "FriendCodeCard",
+      "description": "Non-PII public farm lookup card indexed by 6-character friend code.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "friendCode": {
+          "type": "string",
+          "description": "Unique 6-character uppercase alphanumeric code.",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public farm display name.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "level": {
+          "type": "number",
+          "description": "Public farm level."
+        },
+        "unlockedPlots": {
+          "type": "number",
+          "description": "Count of unlocked plots on the farm."
+        },
+        "readyCrops": {
+          "type": "number",
+          "description": "Count of harvest-ready crops on the farm."
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Last summary update timestamp in milliseconds."
+        }
+      },
+      "required": [
+        "ownerId",
+        "friendCode",
+        "displayName",
+        "level",
+        "unlockedPlots",
+        "readyCrops",
+        "updatedAt"
+      ]
+    },
+    "FriendLink": {
+      "title": "FriendLink",
+      "description": "Saved friend entry under a player's friends subcollection.",
+      "type": "object",
+      "properties": {
+        "friendUid": {
+          "type": "string",
+          "description": "Friend's Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "friendCode": {
+          "type": "string",
+          "description": "Friend's 6-character code.",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Friend's display name.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "level": {
+          "type": "number",
+          "description": "Friend's farm level when added."
+        },
+        "addedAt": {
+          "type": "number",
+          "description": "Timestamp in milliseconds when added."
+        }
+      },
+      "required": [
+        "friendUid",
+        "friendCode",
+        "displayName",
+        "level",
+        "addedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "UserFarm" },
+      "description": "Private farm profile and plot state strictly scoped to the owner."
+    },
+    "/users/{uid}/friends/{friendUid}": {
+      "schema": { "$ref": "FriendLink" },
+      "description": "Owner's saved friends list referencing public friend codes."
+    },
+    "/friendCodes/{code}": {
+      "schema": { "$ref": "FriendCodeCard" },
+      "description": "Public non-PII farm card indexed by 6-char friend code for lookup."
+    }
+  }
+}

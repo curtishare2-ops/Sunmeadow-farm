@@ -1,0 +1,6 @@
+{
+  "name": "Sunmeadow Farm",
+  "description": "A sunlit 3D multiplayer farming game built with Three.js, React, and Firebase where you plow, plant, water, and harvest stylized crops with real-time growth and friend codes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
